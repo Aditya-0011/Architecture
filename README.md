@@ -34,7 +34,7 @@ The API gateway itself is built using Fiber, a ridiculously fast web framework f
 
 The gateway executes no business logic, with one deliberate exception I'll get to later (deleting a user). Its entire job is to keep the noise out. It intercepts incoming traffic, handles rate-limiting via Redis to stop script kiddies from spamming my endpoints, and manages two distinct authentication lanes:
 * **The Admin Dashboards:** Authenticate via secure, Redis-backed session cookies. The `__Secure-session` cookie is scoped strictly to `api.adityapunmiya.com`, so the websites themselves never even see it.
-* **The Public Portfolios:** Communicate via per-user API keys, stored only as SHA-256 hashes. A key can reach exactly six routes: four that read portfolio content, one that delivers contact messages, and one that asks whether a chatbot visitor has run out of questions. Everything else slams shut.
+* **The Public Portfolios:** Communicate via per-user API keys, stored only as SHA-256 hashes. A key can reach exactly six routes: four that read portfolio content, one that delivers contact messages, and one that asks whether a chatbot visitor has run out of questions. Everything else slams shut. The gateway caches a key's identity so it doesn't have to ask Auth on every page view, but that cached copy is on a strict diet: a user id, "may use Manager", and its allowed origins. No email, no other apps, and never the admin role, even when the key belongs to me.
 
 Password guessing gets its own speed bump: login attempts are capped per account, not just per IP, so rotating through a pool of proxies buys an attacker nothing. And when I disable a user, their API key dies on the very next request instead of lingering until some cache happens to expire.
 
@@ -58,7 +58,7 @@ Right now, the cluster runs four isolated microservices, showcasing a true polyg
 * **Auth Service:** The central identity provider (Go). It handles SSO (Single Sign-On) for the entire ecosystem, decides who is allowed into which app (and, for Tools, into which individual tool), and issues/rotates API keys.
 * **Manager Service:** The headless CMS (Go). It drives the CRUD operations for work experiences, portfolio projects, and incoming contact messages, with every row belonging to its own user. It also remembers which AI model the portfolio chatbot should use.
 * **Wallet Service:** My personal expense tracker (C# / .NET). Not an accounting system and not double-entry bookkeeping: it records income and expenses in categories, keeps running totals for all time, the month and the week, remembers every edit, and exports to spreadsheets, all through locked-down PostgreSQL stored procedures. Why C# when everything else is Go? Money. C# ships a native `decimal` type built for exactly this, while Go makes you import a third-party package and hope. Java has `BigDecimal`, but I had already shipped C# at two jobs, and new-language anxiety is not something I want anywhere near my finances.
-* **Tools Service:** The newest arrival (Go), and my personal toolbox. It stores **Folio** markdown notes in virtual folders, with per-user quotas and an exclusive edit lock so the same note can't be edited in two places at once, plus saved **Stencil** patterns. It is also the first real test of that "plug into the grid for free" promise: it was added long after everything else, without touching how authentication, sessions or rate limiting work.
+* **Tools Service:** The newest arrival (Go), and my personal toolbox. It stores **Folio** markdown notes in virtual folders, with per-user quotas and an exclusive edit lock so the same note can't be edited in two places at once, plus saved **Stencil** patterns. Notes can be encrypted so that even the server can't read them, and plain notes can be published as public pages (more on both below). It is also the first real test of that "plug into the grid for free" promise: it was added long after everything else, without touching how authentication, sessions or rate limiting work.
 * **Future Services:** Because the Gateway and Auth layers are completely decoupled, I can drop a new service directly into the grid without touching the existing architecture.
 
 And a private network is not a security strategy, so the gateway still has to prove itself. Every gRPC call carries a shared bearer token, and the services bind only to a private IP. If you aren't the gateway, the grid doesn't want to hear from you.
@@ -114,7 +114,7 @@ There are no foreign keys anywhere, not even inside a schema. It's a habit I pic
 
 Between schemas, it's more than habit. The moment Wallet's tables point at Auth's, the two services are welded together, and that schema can never be lifted out to a server of its own.
 
-That leaves one awkward question: when I delete a user, who deletes their data? Nobody is allowed to reach into someone else's schema, so the gateway runs the errand. It disables the account first, so the user is locked out immediately. Then it asks Manager, Wallet and Tools in parallel to purge everything that user owns, and only when all three report back does Auth delete the account itself. Auth goes last on purpose: if one service fails halfway, the user stays visible (and disabled) in the Console with a retry button, instead of becoming a ghost whose data nobody can find again. Every purge is safe to repeat, so retrying never hurts.
+That leaves one awkward question: when I delete a user, who deletes their data? Nobody is allowed to reach into someone else's schema, so the gateway runs the errand. It disables the account first, so the user is locked out immediately. Then it asks Manager, Wallet and Tools in parallel to purge everything that user owns (for Tools, that includes deleting their published pages from storage), and only when all three report back does Auth delete the account itself. Auth goes last on purpose: if one service fails halfway, the user stays visible (and disabled) in the Console with a retry button, instead of becoming a ghost whose data nobody can find again. Every purge is safe to repeat, so retrying never hurts.
 
 For the ghosts that existed before this was built, the Console has an orphan report: every service lists the user IDs it holds data for, the gateway compares them against Auth, and anything left over can be purged with one click.
 
@@ -130,19 +130,39 @@ What did not change is the paranoia about who gets in. Open registration still d
 
 ## The Presentation Layer
 
-The client infrastructure consists of five distinct React applications. To mirror the backend's separation of concerns, the administrative tools are cleanly split by domain:
+The client infrastructure consists of six distinct React applications. To mirror the backend's separation of concerns, the administrative tools are cleanly split by domain:
 
-* **Console UI:** The identity and operations dashboard. It acts as the SSO hub, routing requests through the gateway to the Auth service to manage active login sessions, user accounts, app access, and API key rotation. 
+* **Console UI:** The identity and operations dashboard. It acts as the SSO hub, routing requests through the gateway to the Auth service to manage active login sessions, user accounts, app access, published notes, and API key rotation. 
 * **Manager UI:** The dedicated CMS dashboard. It handles the CRUD operations for the portfolio data once the gateway verifies the SSO session.
 * **Wallet UI:** The expense-tracking dashboard: income, expenses, categories and totals. Built with zero floating-point precision loss on balance calculations, because money that rounds itself is a horror story.
 * **Tools UI:** Folio and Stencil. Folio loads the note list once and caches note bodies in the browser by version, so opening a note I've already read never touches the backend. Stencil turns pasted data into SQL, JSON or whatever text I need through a pattern, and it runs entirely in the browser: the data never leaves the tab, only the saved patterns do.
 * **Portfolio:** The Next.js site you are reading this on. It pulls its content through the gateway with an API key and serves prerendered pages, so visitors aren't left waiting on my backend. It also runs the chatbot below, because of course it does.
+* **Folio:** A tiny Next.js site that shows published notes at `folio.adityapunmiya.com/<id>`. It never talks to my servers at all (details below).
 
 All admin interfaces are built for speed: **React, Vite, and Bun**, with server state cached by TanStack Query.
 
 Did the frontend need splitting? Absolutely not. I had already split the backend, so the frontend got split out of sheer momentum. The real reason: I'm a backend engineer with a genuine CSS phobia, and five dashboards meant five rounds of exposure therapy. Most of them predate useful agentic coding, so every misaligned `div` was fought by hand.
 
 And when a project isn't ready for the public, it points to a tiny construction page: plain HTML and a few hundred bytes of JavaScript, because not everything deserves a framework. Not even on a platform this over-engineered.
+
+### Notes Even I Can't Read
+
+Folio notes can be encrypted, and I mean properly: the encryption happens in the browser, before anything is sent. The server, the database and every backup only ever hold scrambled bytes, so if the whole platform leaked tomorrow, encrypted notes would leak as noise. Not even the administrator (me) can read them.
+
+One vault password per user unlocks everything. It's stretched into a key with PBKDF2 and the notes are sealed with AES-256-GCM, both straight from the browser's built-in Web Crypto API, so there's no crypto library to trust. Each note's ciphertext is bound to that note's id, which means swapping ciphertext between notes fails loudly instead of quietly showing the wrong text. Changing the password is instant, because only the vault key gets re-wrapped, not every note. The vault locks itself after 15 minutes of inactivity, and even crash-recovery drafts are encrypted before they touch the browser's storage.
+
+The catch is the whole point: forget the password and the notes are gone. There's a recovery key shown exactly once at setup, and after that, nobody (least of all me) can help.
+
+### Publishing Without Touching My Servers
+
+Plain notes can also be published as public, read-only pages. The obvious design would serve them from my own stack, which would put every random visitor on my smallest machine. So publishing takes a different road:
+
+* The Tools service snapshots the note and uploads it to a **private Cloudflare R2 bucket**. Snapshot is the key word: the published page only changes when I click "update", so nobody reads half-finished edits.
+* A separate Next.js site on Vercel reads that bucket with a **read-only key** and caches each note for as long as it likes. Readers hit Vercel's cache, and my servers never notice.
+* When I update or unpublish, Tools pokes a revalidation endpoint and the cache drops that one note within seconds.
+* Links are random UUIDs (deliberately not time-ordered ones) and survive unpublish and republish. Every page is `noindex`, and each note is also available as plain Markdown at `/<id>.md`, because AI agents deserve clean input too.
+
+Encrypted notes can't be published (the server can't read them, which is rather the point), and publishing is a separate permission, so not everyone with Folio gets a megaphone.
 
 ---
 
@@ -231,4 +251,5 @@ The architecture is entirely open-source. You can explore the exact implementati
 * [`manager-ui`](https://github.com/Aditya-0011/manager-ui) - The dedicated CMS content dashboard.
 * [`wallet-ui`](https://github.com/Aditya-0011/wallet-ui) - The expense-tracking dashboard.
 * [`tools-ui`](https://github.com/Aditya-0011/tools-ui) - Folio notes and Stencil, in the browser.
+* [`folio`](https://github.com/Aditya-0011/folio) - The public site for published notes (Next.js).
 * [`construction-global`](https://github.com/Aditya-0011/construction-global) - The deliberately tiny page for anything still being built.
