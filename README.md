@@ -137,9 +137,9 @@ The client infrastructure consists of six distinct React applications. To mirror
 * **Wallet UI:** The expense-tracking dashboard: income, expenses, categories and totals. Built with zero floating-point precision loss on balance calculations, because money that rounds itself is a horror story.
 * **Tools UI:** Folio and Stencil. Folio loads the note list once and caches note bodies in the browser by version, so opening a note I've already read never touches the backend. Stencil turns pasted data into SQL, JSON or whatever text I need through a pattern, and it runs entirely in the browser: the data never leaves the tab, only the saved patterns do.
 * **Portfolio:** The Next.js site you are reading this on. It pulls its content through the gateway with an API key and serves prerendered pages, so visitors aren't left waiting on my backend. It also runs the chatbot below, because of course it does.
-* **Folio:** A tiny Next.js site that shows published notes at `folio.adityapunmiya.com/<id>`. It never talks to my servers at all (details below).
+* **Folio:** A tiny Next.js site that shows published notes at `folio.adityapunmiya.com/<id>`. It never talks to my servers at all (details below). Its front page is a notepad that never talks to anyone (details further below).
 
-All admin interfaces are built for speed: **React, Vite, and Bun**, with server state cached by TanStack Query.
+All admin interfaces are built for speed: **React, Vite, and Bun**, with client-side routing by TanStack Router and server state cached by TanStack Query. The Manager, Wallet and Tools sidebars link to every other app you're allowed to open, read from the same project list the Console uses, so a new service shows up everywhere without me touching three codebases.
 
 Did the frontend need splitting? Absolutely not. I had already split the backend, so the frontend got split out of sheer momentum. The real reason: I'm a backend engineer with a genuine CSS phobia, and five dashboards meant five rounds of exposure therapy. Most of them predate useful agentic coding, so every misaligned `div` was fought by hand.
 
@@ -163,6 +163,12 @@ Plain notes can also be published as public, read-only pages. The obvious design
 * Links are random UUIDs (deliberately not time-ordered ones) and survive unpublish and republish. Every page is `noindex`, and each note is also available as plain Markdown at `/<id>.md`, because AI agents deserve clean input too.
 
 Encrypted notes can't be published (the server can't read them, which is rather the point), and publishing is a separate permission, so not everyone with Folio gets a megaphone.
+
+### A Notepad With No Backend
+
+Every so often I need somewhere to dump a link, a snippet or a pasted wall of Markdown, and I'd end up on some random online notepad that renders who-knows-what from who-knows-where. So the Folio site's front page is now my own: type or paste plain text or Markdown and it renders as you type (Tiptap on ProseMirror). Anything that isn't plain formatting, like scripts, images or embeds, gets stripped on paste.
+
+It has no backend, on purpose. The note lives in the browser's IndexedDB and never leaves the machine. Open it in several tabs and they all update as you type, over a `BroadcastChannel`. No account, no server, no database, and nothing for me to back up. The editor only loads on that page, so published notes stay as light as before.
 
 ---
 
@@ -243,13 +249,13 @@ The architecture is entirely open-source. You can explore the exact implementati
 * [`auth-service`](https://github.com/Aditya-0011/auth-service) - The identity provider, SSO hub, and API key manager (Go).
 * [`manager-service`](https://github.com/Aditya-0011/manager-service) - The headless CMS backend powering the portfolio data (Go).
 * [`wallet-service`](https://github.com/Aditya-0011/wallet-service) - The personal expense tracker backend (C# / .NET).
-* [`tools`](https://github.com/Aditya-0011/tools) - The Folio and Stencil backend (Go).
+* [`tools-service`](https://github.com/Aditya-0011/tools-service) - The Folio and Stencil backend (Go).
 
 **Client Applications**
-* [`portfolio-website`](https://github.com/Aditya-0011/portfolio-website) - The source code for this exact Next.js portfolio website.
+* [`portfolio`](https://github.com/Aditya-0011/portfolio) - The source code for this exact Next.js portfolio website.
 * [`console-ui`](https://github.com/Aditya-0011/console-ui) - The identity and systems operations dashboard.
 * [`manager-ui`](https://github.com/Aditya-0011/manager-ui) - The dedicated CMS content dashboard.
 * [`wallet-ui`](https://github.com/Aditya-0011/wallet-ui) - The expense-tracking dashboard.
 * [`tools-ui`](https://github.com/Aditya-0011/tools-ui) - Folio notes and Stencil, in the browser.
 * [`folio`](https://github.com/Aditya-0011/folio) - The public site for published notes (Next.js).
-* [`construction-global`](https://github.com/Aditya-0011/construction-global) - The deliberately tiny page for anything still being built.
+* [`construction`](https://github.com/Aditya-0011/construction) - The deliberately tiny page for anything still being built.
