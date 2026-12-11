@@ -170,6 +170,8 @@ Every so often I need somewhere to dump a link, a snippet or a pasted wall of Ma
 
 It has no backend, on purpose. The note lives in the browser's IndexedDB and never leaves the machine. Open it in several tabs and they all update as you type, over a `BroadcastChannel`. No account, no server, no database, and nothing for me to back up. The editor only loads on that page, so published notes stay as light as before.
 
+Then I got tired of keeping that tab open, so there's a browser extension too. Click it (or press `Ctrl` + `Shift` + `.`) and a small popup grabs the current page's title, link and selected text, and lets you add a note. Clips wait in the extension until the notepad is open, then exactly one notepad tab appends them, saves them and confirms. Only then does the extension forget them, and the notepad ignores any clip it has already seen. Still no server. Everyone who installs it gets their own queue and their own notepad, and I see none of it.
+
 ---
 
 ## The Chatbot (Of Course There Is a Chatbot)
@@ -249,13 +251,13 @@ The architecture is entirely open-source. You can explore the exact implementati
 * [`auth-service`](https://github.com/Aditya-0011/auth-service) - The identity provider, SSO hub, and API key manager (Go).
 * [`manager-service`](https://github.com/Aditya-0011/manager-service) - The headless CMS backend powering the portfolio data (Go).
 * [`wallet-service`](https://github.com/Aditya-0011/wallet-service) - The personal expense tracker backend (C# / .NET).
-* [`tools-service`](https://github.com/Aditya-0011/tools-service) - The Folio and Stencil backend (Go).
+* [`tools-service`](https://github.com/Aditya-0011/tools-service) - The personal toolbox backend for markdown notes and data templates (Go).
 
 **Client Applications**
 * [`portfolio`](https://github.com/Aditya-0011/portfolio) - The source code for this exact Next.js portfolio website.
 * [`console-ui`](https://github.com/Aditya-0011/console-ui) - The identity and systems operations dashboard.
 * [`manager-ui`](https://github.com/Aditya-0011/manager-ui) - The dedicated CMS content dashboard.
 * [`wallet-ui`](https://github.com/Aditya-0011/wallet-ui) - The expense-tracking dashboard.
-* [`tools-ui`](https://github.com/Aditya-0011/tools-ui) - Folio notes and Stencil, in the browser.
-* [`folio`](https://github.com/Aditya-0011/folio) - The public site for published notes (Next.js).
+* [`tools-ui`](https://github.com/Aditya-0011/tools-ui) - The personal toolbox dashboard for notes and data templates.
+* [`folio`](https://github.com/Aditya-0011/folio) - The public notes site, a browser-only notepad, and its browser extension (Next.js).
 * [`construction`](https://github.com/Aditya-0011/construction) - The deliberately tiny page for anything still being built.
