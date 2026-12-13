@@ -32,9 +32,10 @@ All external ingress traffic first passes through **HAProxy**, which sits at the
 
 The API gateway itself is built using Fiber, a ridiculously fast web framework for Go. 
 
-The gateway executes no business logic, with one deliberate exception I'll get to later (deleting a user). Its entire job is to keep the noise out. It intercepts incoming traffic, handles rate-limiting via Redis to stop script kiddies from spamming my endpoints, and manages two distinct authentication lanes:
+The gateway executes no business logic, with one deliberate exception I'll get to later (deleting a user). Its entire job is to keep the noise out. It intercepts incoming traffic, handles rate-limiting via Redis to stop script kiddies from spamming my endpoints, and manages three distinct authentication lanes:
 * **The Admin Dashboards:** Authenticate via secure, Redis-backed session cookies. The `__Secure-session` cookie is scoped strictly to `api.adityapunmiya.com`, so the websites themselves never even see it.
 * **The Public Portfolios:** Communicate via per-user API keys, stored only as SHA-256 hashes. A key can reach exactly six routes: four that read portfolio content, one that delivers contact messages, and one that asks whether a chatbot visitor has run out of questions. Everything else slams shut. The gateway caches a key's identity so it doesn't have to ask Auth on every page view, but that cached copy is on a strict diet: a user id, "may use Manager", and its allowed origins. No email, no other apps, and never the admin role, even when the key belongs to me.
+* **The AI Assistants:** Authenticate with personal access tokens that work on exactly one route, `/mcp`, and nowhere else. These are never cached: Auth checks them on every single request.
 
 Password guessing gets its own speed bump: login attempts are capped per account, not just per IP, so rotating through a pool of proxies buys an attacker nothing. And when I disable a user, their API key dies on the very next request instead of lingering until some cache happens to expire.
 
@@ -55,7 +56,7 @@ Why gRPC? Because I wanted to play with it, and I won't pretend otherwise. The t
 I manage all schemas centrally using **Buf**, which is what turned gRPC from painful into pleasant. It acts as the ultimate gatekeeper, handling linting and compiling the exact Go structs my services expect. To catch bad data before it even hints at touching my application logic, I use `protovalidate` to bake validation constraints directly into the raw `.proto` definitions. 
 
 Right now, the cluster runs four isolated microservices, showcasing a true polyglot architecture:
-* **Auth Service:** The central identity provider (Go). It handles SSO (Single Sign-On) for the entire ecosystem, decides who is allowed into which app (and, for Tools, into which individual tool), and issues/rotates API keys.
+* **Auth Service:** The central identity provider (Go). It handles SSO (Single Sign-On) for the entire ecosystem, decides who is allowed into which app (and, for Tools, into which individual tool), and issues API keys and the access tokens AI assistants use.
 * **Manager Service:** The headless CMS (Go). It drives the CRUD operations for work experiences, portfolio projects, and incoming contact messages, with every row belonging to its own user. It also remembers which AI model the portfolio chatbot should use.
 * **Wallet Service:** My personal expense tracker (C# / .NET). Not an accounting system and not double-entry bookkeeping: it records income and expenses in categories, keeps running totals for all time, the month and the week, remembers every edit, and exports to spreadsheets, all through locked-down PostgreSQL stored procedures. Why C# when everything else is Go? Money. C# ships a native `decimal` type built for exactly this, while Go makes you import a third-party package and hope. Java has `BigDecimal`, but I had already shipped C# at two jobs, and new-language anxiety is not something I want anywhere near my finances.
 * **Tools Service:** The newest arrival (Go), and my personal toolbox. It stores **Folio** markdown notes in virtual folders, with per-user quotas and an exclusive edit lock so the same note can't be edited in two places at once, plus saved **Stencil** patterns. Notes can be encrypted so that even the server can't read them, and plain notes can be published as public pages (more on both below). It is also the first real test of that "plug into the grid for free" promise: it was added long after everything else, without touching how authentication, sessions or rate limiting work.
@@ -102,7 +103,7 @@ The application services connect to PostgreSQL using heavily restricted database
 
 Instead, all mutations are forced to route through tightly controlled, pre-compiled **PL/pgSQL stored procedures**. The application can only call specific execution paths. If it tries to write outside the lines, the database itself violently rejects it. The tables are created by a separate root role too, so the services don't even own the furniture.
 
-None of this is free. Logic now lives in two languages, and a PL/pgSQL function is a lot less fun to test and refactor than Go code. Auth's and Tools' functions already run integration tests against a real PostgreSQL. Manager's and Wallet's are next in line, glaring at me from the backlog.
+None of this is free. Logic now lives in two languages, and a PL/pgSQL function is a lot less fun to test and refactor than Go code. So every service's functions run integration tests against a real PostgreSQL.
 
 ### No ORM
 
@@ -132,7 +133,7 @@ What did not change is the paranoia about who gets in. Open registration still d
 
 The client infrastructure consists of six distinct React applications. To mirror the backend's separation of concerns, the administrative tools are cleanly split by domain:
 
-* **Console UI:** The identity and operations dashboard. It acts as the SSO hub, routing requests through the gateway to the Auth service to manage active login sessions, user accounts, app access, published notes, and API key rotation. 
+* **Console UI:** The identity and operations dashboard. It acts as the SSO hub, routing requests through the gateway to the Auth service to manage active login sessions, user accounts, app access, published notes, API keys, and the tokens AI assistants use. 
 * **Manager UI:** The dedicated CMS dashboard. It handles the CRUD operations for the portfolio data once the gateway verifies the SSO session.
 * **Wallet UI:** The expense-tracking dashboard: income, expenses, categories and totals. Built with zero floating-point precision loss on balance calculations, because money that rounds itself is a horror story.
 * **Tools UI:** Folio and Stencil. Folio loads the note list once and caches note bodies in the browser by version, so opening a note I've already read never touches the backend. Stencil turns pasted data into SQL, JSON or whatever text I need through a pattern, and it runs entirely in the browser: the data never leaves the tab, only the saved patterns do.
@@ -141,9 +142,9 @@ The client infrastructure consists of six distinct React applications. To mirror
 
 All admin interfaces are built for speed: **React, Vite, and Bun**, with client-side routing by TanStack Router and server state cached by TanStack Query. The Manager, Wallet and Tools sidebars link to every other app you're allowed to open, read from the same project list the Console uses, so a new service shows up everywhere without me touching three codebases.
 
-Did the frontend need splitting? Absolutely not. I had already split the backend, so the frontend got split out of sheer momentum. The real reason: I'm a backend engineer with a genuine CSS phobia, and five dashboards meant five rounds of exposure therapy. Most of them predate useful agentic coding, so every misaligned `div` was fought by hand.
+Did the frontend need splitting? Absolutely not. I had already split the backend, so the frontend got split out of sheer momentum. The real reason: I'm a backend engineer with a genuine CSS phobia, and four dashboards meant four rounds of exposure therapy. Most of them predate useful agentic coding, so every misaligned `div` was fought by hand.
 
-And when a project isn't ready for the public, it points to a tiny construction page: plain HTML and a few hundred bytes of JavaScript, because not everything deserves a framework. Not even on a platform this over-engineered.
+And when a project isn't ready for the public, it points to a tiny construction page: plain HTML and about 2 KB of JavaScript, because not everything deserves a framework. Not even on a platform this over-engineered.
 
 ### Notes Even I Can't Read
 
@@ -163,6 +164,12 @@ Plain notes can also be published as public, read-only pages. The obvious design
 * Links are random UUIDs (deliberately not time-ordered ones) and survive unpublish and republish. Every page is `noindex`, and each note is also available as plain Markdown at `/<id>.md`, because AI agents deserve clean input too.
 
 Encrypted notes can't be published (the server can't read them, which is rather the point), and publishing is a separate permission, so not everyone with Folio gets a megaphone.
+
+### Letting the Robots In (Politely)
+
+AI assistants can work with my notes too, over **MCP**. The gateway exposes a small MCP server with tools to list, read, create, edit, move and publish notes. It's only a translator: assistants speak MCP, the Tools service speaks gRPC, and the gateway turns one into the other, just like it does with REST for the websites. The Tools service still does the actual work, so quotas, limits and edit locks all still apply.
+
+Access is per client, not all-or-nothing. Each assistant gets its own token from the Console with exactly the permissions I tick, optionally fenced into a few folders, and always with an expiry date. Tools it isn't allowed to use don't even show up in its list. If I have a note open, the assistant has to wait its turn. Encrypted notes are invisible to it, and revoking a token works on the very next request.
 
 ### A Notepad With No Backend
 
@@ -192,7 +199,7 @@ Abuse runs into the same Redis limiter as everything else: 30 questions an hour 
 
 While Kubernetes is the industry standard for container orchestration, running its control plane introduces unnecessary architectural complexity. I wanted absolute simplicity and engineering efficiency. Therefore, the deployment pipeline is built for bare-metal efficiency using GitHub Actions and Podman.
 
-Currently, every service follows a standardized CI/CD workflow. When a deployment is triggered, GitHub Actions builds the image, pushes it to the GitHub Container Registry (GHCR), and SSHs directly into the target virtual machine to orchestrate the rollout. The runner refuses to connect unless the server's host key matches a pinned fingerprint, so it can't be tricked into handing deploy credentials to an impostor. Exposing an SSH port for an external CI runner is a temporary, pragmatic trade-off, but the container execution itself remains heavily locked down.
+Currently, every service follows a standardized CI/CD workflow. When a deployment is triggered, the four backend services have to pass their tests first, database included. Then GitHub Actions builds the image, pushes it to the GitHub Container Registry (GHCR), and SSHs directly into the target virtual machine to orchestrate the rollout. The runner refuses to connect unless the server's host key matches a pinned fingerprint, so it can't be tricked into handing deploy credentials to an impostor. Exposing an SSH port for an external CI runner is a temporary, pragmatic trade-off, but the container execution itself remains heavily locked down.
 
 Noticeably, I do not run the Docker daemon on my servers; I use **Podman**. 
 
@@ -245,10 +252,10 @@ The architecture is entirely open-source. You can explore the exact implementati
 
 **Infrastructure & Contracts**
 * [`common`](https://github.com/Aditya-0011/common) - The centralized Protocol Buffer contracts, generated Go/C# structs, and shared middleware.
-* [`gateway`](https://github.com/Aditya-0011/gateway) - The Fiber-based API perimeter, rate limiter, and gRPC translator.
+* [`gateway`](https://github.com/Aditya-0011/gateway) - The Fiber-based API perimeter, rate limiter, gRPC translator, and MCP server.
 
 **Backend Microservices**
-* [`auth-service`](https://github.com/Aditya-0011/auth-service) - The identity provider, SSO hub, and API key manager (Go).
+* [`auth-service`](https://github.com/Aditya-0011/auth-service) - The identity provider, SSO hub, and manager of API keys and access tokens (Go).
 * [`manager-service`](https://github.com/Aditya-0011/manager-service) - The headless CMS backend powering the portfolio data (Go).
 * [`wallet-service`](https://github.com/Aditya-0011/wallet-service) - The personal expense tracker backend (C# / .NET).
 * [`tools-service`](https://github.com/Aditya-0011/tools-service) - The personal toolbox backend for markdown notes and data templates (Go).
