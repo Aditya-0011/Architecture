@@ -35,7 +35,7 @@ The API gateway itself is built using Fiber, a ridiculously fast web framework f
 The gateway executes no business logic, with one deliberate exception I'll get to later (deleting a user). Its entire job is to keep the noise out. It intercepts incoming traffic, handles rate-limiting via Redis to stop script kiddies from spamming my endpoints, and manages three distinct authentication lanes:
 * **The Admin Dashboards:** Authenticate via secure, Redis-backed session cookies. The `__Secure-session` cookie is scoped strictly to `api.adityapunmiya.com`, so the websites themselves never even see it.
 * **The Public Portfolios:** Communicate via per-user API keys, stored only as SHA-256 hashes. A key can reach exactly six routes: four that read portfolio content, one that delivers contact messages, and one that asks whether a chatbot visitor has run out of questions. Everything else slams shut. The gateway caches a key's identity so it doesn't have to ask Auth on every page view, but that cached copy is on a strict diet: a user id, "may use Manager", and its allowed origins. No email, no other apps, and never the admin role, even when the key belongs to me.
-* **The AI Assistants:** Authenticate with personal access tokens that work on exactly one route, `/mcp`, and nowhere else. These are never cached: Auth checks them on every single request.
+* **The AI Assistants:** Authenticate with access tokens, issued through OAuth or created by hand in the Console. Either kind opens exactly one route, `/mcp`, and nothing else. There is no cached copy here, not even one on a diet: Auth checks the token on every single request.
 
 Password guessing gets its own speed bump: login attempts are capped per account, not just per IP, so rotating through a pool of proxies buys an attacker nothing. And when I disable a user, their API key dies on the very next request instead of lingering until some cache happens to expire.
 
@@ -74,9 +74,9 @@ MongoDB was great for fast document reads, but it introduced a structural flaw: 
 
 Yes, modern MongoDB supports multi-document transactions to prevent data fracturing during network hiccups, and they work. But once your updates routinely span multiple documents, you are asking a document database to behave like a relational one, and paying for it in performance and complexity. My take: if you need all of that, use an RDBMS. Maintaining it on MongoDB was a hellhole I had no interest in managing.
 
-Moving to PostgreSQL solved this immediately. Relational normalization means updating a single row propagates the change everywhere, instantly and safely, with native ACID compliance that doesn't tank system performance. 
+PostgreSQL made the whole problem disappear. Each fact lives in one row, so I update it once and everything that points at it is simply correct. Transactions are the normal way of working, not a special occasion.
 
-It also allowed me to push the data processing closest to the data itself. Instead of making multiple database calls, dragging raw data across the network, and processing it in the application layer (or writing massive, unmaintainable MongoDB aggregation pipelines), I can execute a single SQL function directly on the server to get exactly what I need.
+It also lets me do the work where the data already lives. Instead of dragging raw rows across the network to process them in Go, or writing a MongoDB aggregation pipeline nobody will ever dare to edit, I call one SQL function and get back exactly what I need.
 
 ### Three Database Servers: A Self-Inflicted Wound
 
@@ -169,7 +169,9 @@ Encrypted notes can't be published (the server can't read them, which is rather 
 
 AI assistants can work with my notes too, over **MCP**. The gateway exposes a small MCP server with tools to list, read, create, edit, move and publish notes. It's only a translator: assistants speak MCP, the Tools service speaks gRPC, and the gateway turns one into the other, just like it does with REST for the websites. The Tools service still does the actual work, so quotas, limits and edit locks all still apply.
 
-Access is per client, not all-or-nothing. Each assistant gets its own token from the Console with exactly the permissions I tick, optionally fenced into a few folders, and always with an expiry date. Tools it isn't allowed to use don't even show up in its list. If I have a note open, the assistant has to wait its turn. Encrypted notes are invisible to it, and revoking a token works on the very next request.
+Politely, because no assistant gets the keys to the whole house. To connect one, I paste a single URL into it. It sends me to the Console to log in, and I tick exactly what it may do. I can also confine it to a few folders, and every connection comes with an expiry date, because I will absolutely forget it exists. All of this is standard **OAuth**, so any client that supports it can connect. For the ones that don't, I create a token by hand.
+
+Anything I don't tick, such as publishing, might as well not exist: the assistant never even sees the option. If I'm in the middle of editing a note, it gets turned away until I'm done. Encrypted notes are off limits no matter what I tick, and when I revoke an assistant's access, its very next request hits a wall.
 
 ### A Notepad With No Backend
 
@@ -197,13 +199,13 @@ Abuse runs into the same Redis limiter as everything else: 30 questions an hour 
 
 ## Bare-Metal Deployment
 
-While Kubernetes is the industry standard for container orchestration, running its control plane introduces unnecessary architectural complexity. I wanted absolute simplicity and engineering efficiency. Therefore, the deployment pipeline is built for bare-metal efficiency using GitHub Actions and Podman.
+Kubernetes is the industry standard, and its control plane would be the busiest thing on my servers. I wanted something I can fully understand at 3 AM, so deployments are just GitHub Actions and Podman.
 
 Currently, every service follows a standardized CI/CD workflow. When a deployment is triggered, the four backend services have to pass their tests first, database included. Then GitHub Actions builds the image, pushes it to the GitHub Container Registry (GHCR), and SSHs directly into the target virtual machine to orchestrate the rollout. The runner refuses to connect unless the server's host key matches a pinned fingerprint, so it can't be tricked into handing deploy credentials to an impostor. Exposing an SSH port for an external CI runner is a temporary, pragmatic trade-off, but the container execution itself remains heavily locked down.
 
-Noticeably, I do not run the Docker daemon on my servers; I use **Podman**. 
+You may notice there's no Docker on my servers. I use **Podman**.
 
-Because Podman is daemonless and integrates natively with Linux `systemd`, it eliminates background overhead. More importantly, it allows me to enforce strict, unyielding service boundaries. When the deployment script spins up a service, the container is strictly isolated, preventing cross-service interference. Containers get a read-only filesystem, every Linux capability dropped, and a hard memory ceiling. Images are tagged with the exact commit they came from, and if a new container dies on startup, the pipeline rolls back to the previous one on its own. If a machine reboots, systemd brings every container back without me logging in.
+Podman has no daemon idling in the background, and `systemd` looks after the containers like any other service. It also lets me be properly strict: containers get a read-only filesystem, every Linux capability dropped, and a hard memory ceiling. Images are tagged with the exact commit they came from, and if a new container dies on startup, the pipeline rolls back to the previous one on its own. If a machine reboots, systemd brings every container back without me logging in.
 
 > **Why not Kubernetes, or Docker?** Kubernetes for a handful of containers is hiring a 400-person orchestra to play happy birthday. And Docker's daemon runs as root by default, while Podman has no daemon at all and runs every container as an ordinary user. If something ever breaks out of a container, it lands as a nobody, not as root.
 
@@ -230,11 +232,11 @@ Alerts go to my inbox for the things that actually matter: a service down, error
 
 ## Future Roadmap & System Evolution
 
-With the HAProxy/Fiber perimeter, gRPC polyglot microservice grid, and zero-trust storage fully operational, future iterations will focus on infrastructure hardening and resilience:
+The platform works, which is exactly when I should stop touching it. I won't. Next up is making it harder to break:
 
 * **Automated Backups & Restore Drills:** Scheduled, off-machine PostgreSQL backups, plus a regular test restore into a throwaway database, because a backup nobody has restored is only a hope.
-* **Bastion Host Deployment:** Severing direct SSH ingress access to production VMs by routing all GitHub Actions image deployments strictly through an isolated bastion host.
-* **Distributed Resilience Patterns:** Enhancing the Gateway and service layers with dynamic P95-based timeouts, circuit breaker feedback loops, and retry budgets.
+* **Bastion Host Deployment:** Right now GitHub Actions SSHs straight into production. One locked-down bastion host will become the only way in, and that temporary trade-off can finally retire.
+* **Distributed Resilience Patterns:** Timeouts based on real P95 latency instead of my gut feeling, circuit breakers, and retry budgets, so one struggling service doesn't get retried to death by its friends.
 
 ---
 
