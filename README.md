@@ -169,9 +169,13 @@ Encrypted notes can't be published (the server can't read them, which is rather 
 
 AI assistants can work with my notes too, over **MCP**. The gateway exposes a small MCP server with tools to list, read, create, edit, move and publish notes. It's only a translator: assistants speak MCP, the Tools service speaks gRPC, and the gateway turns one into the other, just like it does with REST for the websites. The Tools service still does the actual work, so quotas, limits and edit locks all still apply.
 
-Politely, because no assistant gets the keys to the whole house. To connect one, I paste a single URL into it. It sends me to the Console to log in, and I tick exactly what it may do. I can also confine it to a few folders, and every connection comes with an expiry date, because I will absolutely forget it exists. All of this is standard **OAuth**, so any client that supports it can connect. For the ones that don't, I create a token by hand.
+The server is built on a small MCP core that handles tokens, permissions, logging and errors, so the next app that wants one only brings its tools. Not even the Console needs a change: it asks the gateway which servers exist.
+
+Politely, because no assistant gets the keys to the whole house. To connect one, I paste a server URL into it. It sends me to the Console to log in, and I tick exactly what it may do. I can also confine it to a few folders, and every connection comes with an expiry date, because I will absolutely forget it exists. All of this is standard **OAuth**, so any client that supports it can connect. For the ones that don't, I create a token by hand.
 
 Anything I don't tick, such as publishing, might as well not exist: the assistant never even sees the option. If I'm in the middle of editing a note, it gets turned away until I'm done. Encrypted notes are off limits no matter what I tick, and when I revoke an assistant's access, its very next request hits a wall.
+
+My portfolio has an MCP server too, but a very different one: public, read-only, and living on the website itself rather than the gateway. Anyone can paste `adityapunmiya.com/mcp` into their assistant, no account and no login, and it answers from the same cached data the pages render, with the same API key the website already uses. To the gateway, it's just the website asking. That keeps the rule simple: the gateway still lets nobody in without a key or a session, and the website stays the only public face. It can read, it can't send messages, and it knows nothing the site doesn't already show. (Hence the "Too lazy to scroll?" banner on top. I'm not judging.)
 
 ### A Notepad With No Backend
 
@@ -191,7 +195,7 @@ The route is refreshingly boring. The browser talks to a route on the Next.js si
 
 Swapping the model takes a dropdown in Manager and zero deploys. The site re-reads the choice every minute, so the next question simply lands on the new model. The browser is never trusted to pick one, because the moment it can, somebody picks the most expensive model on the menu.
 
-There are no tools and no MCP server here, because the problem doesn't deserve them. Everything the model needs to know about me is small enough to hand over with every question, straight from the same cached data the site already renders.
+The chatbot itself gets no tools and no MCP, because the problem doesn't deserve them. Everything the model needs to know about me is small enough to hand over with every question, straight from the same cached data the site already renders.
 
 Abuse runs into the same Redis limiter as everything else: 30 questions an hour per visitor, 300 an hour overall, and if Redis is down the chat refuses rather than running unmetered. Conversations are never saved on my side. Reload the page and it's gone.
 
