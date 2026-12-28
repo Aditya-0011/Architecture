@@ -2,13 +2,13 @@
 
 I could have thrown together a basic template for this portfolio and called it a day. But where is the fun in that? 
 
-I wanted a complete personal ecosystem—built on an extensible, solid foundation ready to ingest whatever chaotic backend ideas I dream up in the future. The portfolio website is just one client application within this platform.
+I wanted a whole personal ecosystem, with a foundation solid enough to survive whatever chaotic backend idea I have next. The portfolio website is just one client of it, and probably the most sensible one.
 
-This architecture didn't appear overnight; it evolved through constant iteration. I originally started with a monolithic Python backend. I eventually rewrote it into a Go REST API for two reasons: I wanted to learn Go, and I wanted to eliminate the heavy runtime overhead of Python. On the frontend, my administrative dashboards went through two distinct iterations using JavaScript and Bun as I refined the UI patterns. 
+None of this appeared overnight. It got here the traditional way: by rewriting things that already worked. It started as a monolithic Python backend, which I rewrote as a Go REST API for two reasons: I wanted to learn Go, and I wanted to stop paying for Python's heavy runtime. The admin dashboards went through two rounds of their own in JavaScript and Bun, because why should the backend have all the fun?
 
-While those monolithic REST APIs worked fine for a simple website, they presented a structural roadblock: if I wanted to build a completely separate project (like an expense tracker or a custom analytics engine), I would have to recreate authentication, rate-limiting, and core boilerplate all over again. I wanted to genuinely learn how to build distributed systems, and my personal platform was the perfect playground to do it.
+Those monolithic REST APIs were perfectly fine for a simple website, which was exactly the problem. The moment I wanted a completely separate project (like an expense tracker or a custom analytics engine), I'd have to build authentication, rate limiting and all the usual boilerplate again. I also genuinely wanted to learn how distributed systems work, and it's much safer to learn that on a platform where the only angry customer is me.
 
-So, I abandoned the monolithic REST approach entirely and built a strictly-typed microservice platform from scratch—extracting authentication and routing so any future service can plug into the grid for free. Here is how I wired together Go, gRPC, React, and a slightly paranoid PostgreSQL setup to make it happen.
+So I threw the monolith out and built a strictly-typed microservice platform from scratch, with authentication and routing pulled out so any future service can plug into the grid for free. Here is how I wired together Go, gRPC, React, and a slightly paranoid PostgreSQL setup to make it happen.
 
 Let me be honest about the motives, because "distributed systems" sounds a lot nobler than the truth. Reason one: I wanted to learn. Reason two: pure, industrial-grade laziness. I refuse to rebuild authentication for every new idea, and I refuse even harder to patch the same vulnerable package in five repositories at midnight, praying I didn't forget a flag in repo number four. A shared library fixes the copy-paste; it does nothing for the "now update it everywhere" part. I'll happily repeat work when it adds value. This added nothing but anxiety. (Yes, today an AI agent would do those five updates without complaining. When I poured this foundation, agentic coding was still learning to walk.)
 
@@ -53,14 +53,14 @@ When you split a monolith into microservices, keeping internal communication in 
 
 Why gRPC? Because I wanted to play with it, and I won't pretend otherwise. The textbook contenders for service-to-service calls are gRPC, Cap'n Proto and Thrift. Cap'n Proto had about three tutorials and a mailing list, and Thrift is the kind of project people politely stop recommending for new work. So gRPC won the way the last person standing wins a tournament.
 
-I manage all schemas centrally using **Buf**, which is what turned gRPC from painful into pleasant. It acts as the ultimate gatekeeper, handling linting and compiling the exact Go structs my services expect. To catch bad data before it even hints at touching my application logic, I use `protovalidate` to bake validation constraints directly into the raw `.proto` definitions. 
+I manage all schemas centrally using **Buf**, which is what turned gRPC from painful into pleasant. It lints my schemas, complains when I get sloppy, and generates the exact structs my services expect. Bad data gets stopped at the door too: `protovalidate` puts the validation rules right inside the `.proto` files, so nonsense is turned away before my application logic ever has to meet it.
 
-Right now, the cluster runs four isolated microservices, showcasing a true polyglot architecture:
+Right now, the cluster runs four isolated microservices in two languages, because one would have been too easy:
 * **Auth Service:** The central identity provider (Go). It handles SSO (Single Sign-On) for the entire ecosystem, decides who is allowed into which app (and, for Tools, into which individual tool), and issues API keys and the access tokens AI assistants use.
 * **Manager Service:** The headless CMS (Go). It drives the CRUD operations for work experiences, portfolio projects, and incoming contact messages, with every row belonging to its own user. It also remembers which AI model the portfolio chatbot should use.
 * **Wallet Service:** My personal expense tracker (C# / .NET). Not an accounting system and not double-entry bookkeeping: it records income and expenses in categories, keeps running totals for all time, the month and the week, remembers every edit, and exports to spreadsheets, all through locked-down PostgreSQL stored procedures. Why C# when everything else is Go? Money. C# ships a native `decimal` type built for exactly this, while Go makes you import a third-party package and hope. Java has `BigDecimal`, but I had already shipped C# at two jobs, and new-language anxiety is not something I want anywhere near my finances.
 * **Tools Service:** The newest arrival (Go), and my personal toolbox. It stores **Folio** markdown notes in virtual folders, with per-user quotas and an exclusive edit lock so the same note can't be edited in two places at once, plus saved **Stencil** patterns. Notes can be encrypted so that even the server can't read them, and plain notes can be published as public pages (more on both below). It is also the first real test of that "plug into the grid for free" promise: it was added long after everything else, without touching how authentication, sessions or rate limiting work.
-* **Future Services:** Because the Gateway and Auth layers are completely decoupled, I can drop a new service directly into the grid without touching the existing architecture.
+* **Future Services:** There will be more. There is always one more. The slot is ready, and only my free time is rate-limited.
 
 And a private network is not a security strategy, so the gateway still has to prove itself. Every gRPC call carries a shared bearer token, and the services bind only to a private IP. If you aren't the gateway, the grid doesn't want to hear from you.
 
@@ -92,7 +92,7 @@ So I killed them. There is now **one PostgreSQL server and one database**, carve
 
 The decision paid for itself the first time I built something new. When the Tools service came along later, it didn't get a server, a backup job or a set of credentials to babysit. It got a `tools` schema and a role, and that was the whole database story.
 
-Nothing about this is free, and I won't pretend otherwise: if that one server goes down, everything goes down with it. For a personal platform, that is a trade I will happily make to get my weekends back. And the day a service genuinely outgrows this setup, its schema can be lifted out and moved to a server of its own.
+There is a catch, of course: if that one server goes down, everything goes down with it. For a personal platform, that is a trade I will happily make to get my weekends back. And the day a service genuinely outgrows this setup, its schema can be lifted out and moved to a server of its own.
 
 ### Paranoid Database Security
 Merging the servers did not mean merging the trust. Every service still gets its own locked room: each role can only enter its own schema, so Manager has no business reading Wallet's transactions, and PostgreSQL makes sure it can't. Then, I took the security model to a slightly paranoid extreme. 
@@ -103,7 +103,7 @@ The application services connect to PostgreSQL using heavily restricted database
 
 Instead, all mutations are forced to route through tightly controlled, pre-compiled **PL/pgSQL stored procedures**. The application can only call specific execution paths. If it tries to write outside the lines, the database itself violently rejects it. The tables are created by a separate root role too, so the services don't even own the furniture.
 
-None of this is free. Logic now lives in two languages, and a PL/pgSQL function is a lot less fun to test and refactor than Go code. So every service's functions run integration tests against a real PostgreSQL.
+The paranoia sends a bill, though. Logic now lives in two languages, and a PL/pgSQL function is a lot less fun to test and refactor than Go code. So every service's functions run integration tests against a real PostgreSQL.
 
 ### No ORM
 
@@ -191,7 +191,7 @@ Then I got tired of keeping that tab open, so there's a browser extension too. C
 
 Apparently a portfolio now needs an AI that gushes about its owner, so the `/chat` page answers questions about me and shuts down everything else. Ask it about binary search and it will politely decline. I am not running a free coding assistant for the entire internet.
 
-The route is refreshingly boring. The browser talks to a route on the Next.js site, and that route calls **Vercel AI Gateway** directly, streaming the reply back over a plain HTTP response with the **AI SDK**. No WebSockets to babysit and no event channel to keep alive. Chat traffic never touches my servers, except for one quick question to the gateway: has this visitor had enough?
+The route is refreshingly boring. The browser talks to a route on the Next.js site, and that route calls **Vercel AI Gateway** directly, streaming the reply back over a plain HTTP response with the **AI SDK**. No WebSockets to nurse and no event channel to keep alive. Chat traffic never touches my servers, except for one quick question to the gateway: has this visitor had enough?
 
 Swapping the model takes a dropdown in Manager and zero deploys. The site re-reads the choice every minute, so the next question simply lands on the new model. The browser is never trusted to pick one, because the moment it can, somebody picks the most expensive model on the menu.
 
@@ -213,9 +213,18 @@ Podman has no daemon idling in the background, and `systemd` looks after the con
 
 > **Why not Kubernetes, or Docker?** Kubernetes for a handful of containers is hiring a 400-person orchestra to play happy birthday. And Docker's daemon runs as root by default, while Podman has no daemon at all and runs every container as an ordinary user. If something ever breaks out of a container, it lands as a nobody, not as root.
 
-**Backups:** a manual `pg_dump` before every major update. Have I ever restored one? No. Which makes them Schrödinger's backups: perfectly fine and completely useless at the same time, until the day I open the box. Automated backups with regular restore drills are next on the roadmap, before the universe runs that experiment for me.
-
 Every piece gets a machine of its own. The gateway, each backend service, and PostgreSQL all run on separate hosts and talk over a private network, so a runaway service can't starve its neighbors. Redis lives on the same self-hosted infrastructure, because I apparently enjoy owning things.
+
+**Backups:** they used to be a manual `pg_dump` before every major update. Had I ever restored one? No. Which made them Schrödinger's backups: perfectly fine and completely useless at the same time, until the day I opened the box. So I finally opened the box. The cat is fine.
+
+Now a systemd timer does the remembering. Every night it dumps the database, encrypts the dump and uploads it to a private Cloudflare R2 bucket with **rclone**, which is basically `cp` for other people's computers. My PC uses it to pull down a copy every week, because one copy in somebody else's building is a plan with a single point of failure.
+
+* **The server can't read its own backups.** It encrypts them with **age**, a small file encryption tool that works like a mailbox: anyone can drop a letter through the slot, but only the person with the key can open it. The server gets the slot (the public key); the private key never goes near it. The key is post-quantum too, in case someone is saving a copy of my grocery expenses for the day quantum computers arrive.
+* **The server can't delete them early either.** A lock on the bucket refuses to delete or overwrite a backup for its first 29 days, even with the server's own credentials. Break into the server and you still can't take the backups down with it. After 30 days they delete themselves, which is more discipline than my downloads folder has ever shown.
+* **A restore drill is one command.** It loads a backup into a throwaway PostgreSQL container, counts what came back and deletes the container. I run it by hand every few months, because the private key lives with me and not in a script.
+* **Silence is an alert.** If 36 hours pass without a successful backup, I get an e-mail. The classic way for backups to fail is quietly, months before you need one.
+
+> **Why age, and not GPG or the others?** GPG can do this job, but it arrives with keyrings, trust levels and thirty years of options, and I wanted to encrypt one file, not adopt a lifestyle. `openssl enc` and rclone's built-in encryption use the same secret to lock and unlock, so the server would be holding the key to its own backups, which defeats the whole idea. age has one job, one short command and almost nothing to configure wrongly.
 
 ---
 
@@ -223,14 +232,14 @@ Every piece gets a machine of its own. The gateway, each backend service, and Po
 
 For a long time, observability meant SSH and `journalctl`. That works right up until the question is "what happened at 3 AM?" and the answer is scattered across machines.
 
-Now a small **Grafana Alloy** agent runs next to every service and ships everything to **Grafana Cloud**. Nothing stores metrics or logs on my own hardware, so there is no database to babysit just to watch the other databases.
+Now a small **Grafana Alloy** agent runs next to every service and ships everything to **Grafana Cloud**. Nothing stores metrics or logs on my own hardware, so I don't need a second database just to watch the first one.
 
 * **Metrics:** The gateway counts every request by route and status, and every gRPC service records its calls, error codes and latency through one shared interceptor. The metrics endpoints listen on localhost only, so nobody on the internet can read them.
 * **Logs:** Container logs still flow into the system journal; Alloy just picks them up from there, parses the JSON and ships them. Labels stay low-cardinality: never a user ID, an IP or a raw path.
 * **Database:** PostgreSQL reports per-query timings via `pg_stat_statements`, with every value replaced by a placeholder. The collector that would ship real query samples stays off, because "send my users' e-mails to a third party" is not an observability strategy.
 * **From the outside:** Synthetic checks hit the public sites and APIs from Grafana's own probes every few minutes. They catch what internal metrics can't, like DNS breaking or a TLS certificate quietly expiring.
 
-Alerts go to my inbox for the things that actually matter: a service down, errors spiking, a disk filling up, a certificate running out.
+Alerts go to my inbox for the things that actually matter: a service down, errors spiking, a disk filling up, a certificate running out, a backup that never happened.
 
 ---
 
@@ -238,7 +247,6 @@ Alerts go to my inbox for the things that actually matter: a service down, error
 
 The platform works, which is exactly when I should stop touching it. I won't. Next up is making it harder to break:
 
-* **Automated Backups & Restore Drills:** Scheduled, off-machine PostgreSQL backups, plus a regular test restore into a throwaway database, because a backup nobody has restored is only a hope.
 * **Bastion Host Deployment:** Right now GitHub Actions SSHs straight into production. One locked-down bastion host will become the only way in, and that temporary trade-off can finally retire.
 * **Distributed Resilience Patterns:** Timeouts based on real P95 latency instead of my gut feeling, circuit breakers, and retry budgets, so one struggling service doesn't get retried to death by its friends.
 
