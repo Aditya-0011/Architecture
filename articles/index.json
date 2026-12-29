@@ -6,7 +6,54 @@
       "pageTitle": "Architecture",
       "summary": "The whole story in one place: a gateway, four services, one slightly paranoid database, and an honest answer to whether you should do any of this. Start here, and go deeper wherever you like.",
       "published": "2026-06-27",
-      "updated": "2026-12-28"
+      "updated": "2026-12-29"
+    },
+    {
+      "slug": "manager",
+      "title": "The Backend I Wrote Three Times",
+      "summary": "A surprise bill, a language I met on Twitter, and a platform that exists because I was too lazy to log in twice. How one small backend got rewritten into all of this, and what I'd do again.",
+      "published": "2026-12-29"
+    },
+    {
+      "slug": "login",
+      "title": "Nobody Gets to Sign Up",
+      "summary": "One login for every app, no sign-up page, and a first version that could only count to one. How signing in works, what broke, and what I'd do again.",
+      "section": "The Single-Tenant Constraint (Rest in Peace)",
+      "published": "2026-12-29"
+    },
+    {
+      "slug": "database",
+      "title": "A Slightly Paranoid Database",
+      "summary": "No service may write to a table, there isn't a single foreign key, and the month resets itself by nobody doing anything. Why I built it that way, what went wrong, and what I'd do again.",
+      "section": "Paranoid Database Security",
+      "published": "2026-12-29"
+    },
+    {
+      "slug": "wallet",
+      "title": "The Wallet That Couldn't Hold Ten Rupees",
+      "summary": "An expense tracker I wrote to learn .NET. Why money needs its own kind of number, how an amount survives the trip to the database, what I got wrong, and what I'd do again.",
+      "published": "2026-12-29"
+    },
+    {
+      "slug": "notes",
+      "title": "Please Don't Forget This Password",
+      "summary": "A notes app whose encrypted notes even I can't open, and whose public ones never touch my server. How both work, what surprised me, and what I'd do again.",
+      "section": "Notes Even I Can't Read",
+      "published": "2026-12-29"
+    },
+    {
+      "slug": "assistants",
+      "title": "Robots, Please Sign In",
+      "summary": "AI assistants can work with my notes, but only the parts I tick, and anybody's assistant can read my portfolio. Why there are two doors, why there were nearly three, and what I'd do again.",
+      "section": "Letting the Robots In (Politely)",
+      "published": "2026-12-29"
+    },
+    {
+      "slug": "servers",
+      "title": "It Worked Until I Restarted It",
+      "summary": "Deploying, monitoring, certificates and backups on servers I look after myself, and the things that were quietly broken the whole time. What happened, and what I'd do again.",
+      "section": "Bare-Metal Deployment",
+      "published": "2026-12-29"
     }
   ]
 }
