@@ -1,0 +1,12 @@
+{
+  "articles": [
+    {
+      "slug": "architecture",
+      "title": "Over-Engineering My Personal Platform (Because Why Not?)",
+      "pageTitle": "Architecture",
+      "summary": "The whole story in one place: a gateway, four services, one slightly paranoid database, and an honest answer to whether you should do any of this. Start here, and go deeper wherever you like.",
+      "published": "2026-06-27",
+      "updated": "2026-12-28"
+    }
+  ]
+}
