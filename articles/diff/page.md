@@ -30,7 +30,7 @@ So I needed a language. I had two rules: it should bring as little baggage as po
 
 ### Bring Your Own Garbage Collector
 
-I already write **.NET** and **Go**, so I started there. They have the same problem. Both clean up memory for you while your program runs, using a garbage collector, and in a browser that collector has to come along for the ride. That's a moving truck to deliver an envelope.
+I already write **.NET** (for [my wallet](https://adityapunmiya.com/blogs/wallet#why-c-and-not-the-others)) and **Go** (for [nearly everything else](https://adityapunmiya.com/blogs/manager#rewriting-it-in-go)), so I started there. They have the same problem. Both clean up memory for you while your program runs, using a garbage collector, and in a browser that collector has to come along for the ride. That's a moving truck to deliver an envelope.
 
 Browsers do have a garbage collector of their own these days, and WebAssembly programs are allowed to borrow it. Go can't. [The people who work on Go have discussed it](https://github.com/golang/go/issues/63904), and the browser's version doesn't fit the way Go uses memory. Supporting it would be nearly as much work as writing a second compiler. I wanted to compare two notes, so I didn't volunteer.
 
@@ -85,6 +85,14 @@ JavaScript needed ten and a half seconds. Git's code needed 35 milliseconds, whi
 That isn't because C is magic. The JavaScript package looks for the *shortest* possible list of changes, and in a mess like that it will look for a very long time. Git's code notices when the search is going nowhere and settles for a good answer. JavaScript is a perfectionist. Git has seen what people do to files, and just wants to go home.
 
 I don't shuffle my notes. But tell an assistant to "reorganize this" and you'll get surprisingly close.
+
+### One Letter, Twice the Time
+
+Then I tried the smallest thing I could think of. I typed "applebee" on one side and "applebees" on the other. JavaScript took 0.6 milliseconds. Git's code took 1.2.
+
+Beaten by a single letter, and at half the speed. So I looked at where the time was going, and almost none of it was spent comparing. Both engines start fresh for every comparison, and what I had measured was the two of them getting out of bed. Once they're awake, either one finds that extra "s" in less than a hundredth of a millisecond.
+
+Git's code just has a longer morning routine. The text has to be packed into bytes, carried into its own memory, and the answer carried back out. For 20,000 lines you'd never notice. For one letter, the moving truck is back.
 
 ### More Bits, Less Speed
 

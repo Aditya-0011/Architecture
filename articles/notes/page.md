@@ -85,7 +85,7 @@ It wasn't a bug. It was my own rule. A published note is a page that strangers o
 
 AI assistants can [read and write my notes](https://adityapunmiya.com/blogs/assistants), if I let them. When I added that, the tempting extra was letting them handle encrypted notes too.
 
-That would have meant either giving them the key, which defeats the purpose, or building a second version of the encryption on the server, in another language, that had to match the first one perfectly forever. I didn't want another piece of cryptography to look after. So they only get the plain notes. The encrypted ones stay between you and your browser.
+That would have meant either giving them the key, which defeats the purpose, or building a second version of the encryption on the server, in another language, that had to match the first one perfectly forever. I didn't want another piece of cryptography to look after. So they only get the plain notes, where I can [see exactly what they changed](https://adityapunmiya.com/blogs/diff) and put it back. The encrypted ones stay between you and your browser.
 
 ---
 
