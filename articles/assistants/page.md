@@ -1,4 +1,4 @@
-# Robots, Please Sign In
+# Clankers, Please Sign In
 
 My AI assistant can read my notes, add to them, and tidy them into folders. It can't open the encrypted ones, it can't publish anything unless I say so, and it can't delete a note, because I never built that button.
 
@@ -20,7 +20,7 @@ I already had [a notes app](https://adityapunmiya.com/blogs/notes). It just need
 
 The other reason is less noble. I wanted to learn MCP, and the best way I know to learn something is to give it access to my things and see what happens.
 
-**MCP** is a standard way for assistants to use other people's apps. An assistant connects to one address, asks "what can you do?", gets a list of tools, and calls them by name. My notes have nine: list, read, create, add to the end, replace a passage, rewrite, move, publish and unpublish.
+**MCP** is a standard way for assistants to use other people's apps. An assistant connects to one address, asks "what can you do?", gets a list of tools, and calls them by name. My notes have eleven: get the basics, search, list, read, create, add to the end, replace a passage, rewrite, move, publish and unpublish.
 
 I wanted it to work with any assistant that speaks MCP, not just one company's. So nothing in it knows or cares who's calling.
 
@@ -29,6 +29,8 @@ I wanted it to work with any assistant that speaks MCP, not just one company's. 
 I only noticed the best part later. If one agent can write a note, a different one can read it.
 
 So now I can start a fresh agent from any provider, give it access to my notes, and carry on from where the last one stopped. Without meaning to, I had built a small memory that all of them share, and that belongs to me and not to any of them. There are proper tools for agent memory, and they're better at it. This one was free with the notes app.
+
+It has grown a little since. An assistant can now search inside my notes instead of guessing from the titles. And there's a note called "Start Here", where I write what every assistant should know about me. They're told to read it first, and none of them can change it.
 
 ### Just a Translator
 
@@ -54,7 +56,9 @@ Publishing gets extra suspicion. It's never ticked for me on the approval page. 
 
 An assistant that edits a note has to take the [same lock](https://adityapunmiya.com/blogs/notes#one-editor-at-a-time) I do. If I have the note open for editing, it's told where, and to come back later. I can take a note over from another computer. An assistant can't take one over from anybody.
 
-Small edits are safer than big ones, so there are tools for adding to a note and for replacing one exact passage. Rewriting the whole note is allowed too, but only if nothing has changed since the assistant last read it. My notes keep no history. If a robot rewrites one badly, "undo" is me, remembering.
+Small edits are safer than big ones, so there are tools for adding to a note and for replacing one exact passage. Rewriting the whole note is allowed too, but only if nothing has changed since the assistant last read it.
+
+My notes used to keep no history, so if a robot rewrote one badly, "undo" was me, remembering. Now the old text is saved before a robot touches it, and I can [see exactly what changed](https://adityapunmiya.com/blogs/diff) and put it back. My own edits aren't saved. I trust myself, for some reason.
 
 ### What This Doesn't Protect
 

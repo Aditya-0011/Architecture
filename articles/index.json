@@ -6,7 +6,7 @@
       "pageTitle": "Architecture",
       "summary": "The whole story in one place: a gateway, four services, one slightly paranoid database, and an honest answer to whether you should do any of this. Start here, and go deeper wherever you like.",
       "published": "2026-06-27",
-      "updated": "2026-12-29"
+      "updated": "2026-12-30"
     },
     {
       "slug": "manager",
@@ -39,14 +39,22 @@
       "title": "Please Don't Forget This Password",
       "summary": "A notes app whose encrypted notes even I can't open, and whose public ones never touch my server. How both work, what surprised me, and what I'd do again.",
       "section": "Notes Even I Can't Read",
-      "published": "2026-12-29"
+      "published": "2026-12-29",
+      "updated": "2026-12-30"
     },
     {
       "slug": "assistants",
-      "title": "Robots, Please Sign In",
+      "title": "Clankers, Please Sign In",
       "summary": "AI assistants can work with my notes, but only the parts I tick, and anybody's assistant can read my portfolio. Why there are two doors, why there were nearly three, and what I'd do again.",
       "section": "Letting the Robots In (Politely)",
-      "published": "2026-12-29"
+      "published": "2026-12-29",
+      "updated": "2026-12-30"
+    },
+    {
+      "slug": "diff",
+      "title": "All That for a Tie",
+      "summary": "I put git's own diff code in a browser tab and raced it against a JavaScript package. Why I needed a diff, why .NET, Go and Rust didn't get the job, and what I'd do again.",
+      "published": "2026-12-30"
     },
     {
       "slug": "servers",

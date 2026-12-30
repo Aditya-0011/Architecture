@@ -14,7 +14,8 @@ They are best read on [adityapunmiya.com/blogs](https://adityapunmiya.com/blogs)
 | [A Slightly Paranoid Database](articles/database/page.md) | Locked-down roles, stored procedures, life without foreign keys, and what I'd do again. |
 | [The Wallet That Couldn't Hold Ten Rupees](articles/wallet/page.md) | Learning .NET, keeping money exact from the browser to the database, and two bugs that were very confident. |
 | [Please Don't Forget This Password](articles/notes/page.md) | Notes encrypted in the browser, one editor at a time, and publishing without using my server. |
-| [Robots, Please Sign In](articles/assistants/page.md) | Letting AI assistants into my notes with limited permissions, and into my portfolio with no login at all. |
+| [Clankers, Please Sign In](articles/assistants/page.md) | Letting AI assistants into my notes with limited permissions, and into my portfolio with no login at all. |
+| [All That for a Tie](articles/diff/page.md) | Git's own diff code running in a browser tab, a race against JavaScript, and a public page to repeat it. |
 | [It Worked Until I Restarted It](articles/servers/page.md) | Deployments, alerts, certificates and backups, and everything that only looked fine. |
 
 Looking for the code instead? Every repository is listed in [The Source Code](articles/architecture/page.md#the-source-code).

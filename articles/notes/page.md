@@ -18,7 +18,7 @@ Google Drive could have done it, but then I'd have to sign in to my Google accou
 
 Notion and the others have the opposite problem: they can do everything. Databases, calendars, templates, dashboards, and somewhere underneath, a note. Drive isn't much better. I'd use about five percent of any of them and spend the rest of my time closing panels.
 
-So I made a list of what I really use, and built only that: write, read, folders, search by title. Encryption and sharing came later, when I missed them. It was also a good excuse to test my platform's [big promise](https://adityapunmiya.com/blogs/manager#logging-in-twice), that adding a new service is cheap.
+So I made a list of what I really use, and built only that: write, read, folders, search by title. Encryption, sharing and searching inside the notes came later, when I missed them. It was also a good excuse to test my platform's [big promise](https://adityapunmiya.com/blogs/manager#logging-in-twice), that adding a new service is cheap.
 
 The first question was where the notes should live. My list was long: Vercel's storage, Cloudflare R2, Oracle's object storage, MongoDB. They all lost to the boring answer, the [PostgreSQL](https://adityapunmiya.com/blogs/database) that was already running. Notes are text, text is small, and the storage I already look after beats a new one I'd have to learn to look after.
 
@@ -56,7 +56,7 @@ There's one thing a new password doesn't fix. The key underneath stays the same.
 
 * **Each note is tied to its own ID.** If somebody swapped the scrambled text of two notes in the database, both would refuse to open instead of showing you the wrong one.
 * **It locks itself.** After 15 minutes without a click or a key press, the browser throws the key away. Unsaved text is kept as a draft, and the draft is encrypted too.
-* **Titles aren't encrypted.** The list and the search need them. "Gift ideas" is fine as a title. The gift itself should go inside.
+* **Titles aren't encrypted.** The list and the search need them. "Gift ideas" is fine as a title. The gift itself should go inside. The other side of that: search looks inside plain notes, but an encrypted one can only be found by its title.
 * **You're still trusting my code.** The page doing the encryption comes from me. What I can't do is read notes that are already stored.
 
 ---
