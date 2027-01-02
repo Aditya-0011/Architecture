@@ -4,7 +4,7 @@ Writing the code was the fun part. Then it needed somewhere to live, and I decid
 
 Almost everything that went wrong since has the same shape. It looked fine. It had looked fine for weeks. It was only waiting for me to restart something, or to open an email I never got.
 
-![Tests, a build, and a check on the server that brings the old version back if the new one dies](diagram.svg)
+![Tests, a build, and a check on the server that brings the old version back if the new one isn't right](diagram.svg)
 
 This is how I deploy, watch and back up my platform, what turned out to be broken the whole time, and what I'd do again.
 
@@ -16,11 +16,35 @@ I used to deploy by [copying files over by hand](https://adityapunmiya.com/blogs
 
 It's a button on purpose. Deploying on every push sounds modern, but I push half-finished thoughts and spelling fixes, and none of those need to be in production. The tests wait for the button too.
 
-There's no Kubernetes. I like being able to understand the whole thing when it breaks, and [an orchestra](https://adityapunmiya.com/blogs/architecture#bare-metal-deployment) is hard to understand at 3 AM. The deploy is about forty lines of shell script, and I can read all of them.
+There's no Kubernetes. I like being able to understand the whole thing when it breaks, and [an orchestra](https://adityapunmiya.com/blogs/architecture#bare-metal-deployment) is hard to understand at 3 AM.
 
 * **The containers have very little to work with.** Each one runs as an ordinary user, with a read-only disk, no special privileges and a memory limit. That's the main reason I picked Podman: Docker's usual setup runs as root, and I'd rather not hand that to anybody who breaks out.
-* **A dead version doesn't stay.** Ten seconds after the swap, the script checks whether the new container is still running. If it isn't, the previous one goes back.
+* **A broken version doesn't stay.** After the swap, the new one has to pass a few checks. If it doesn't, the previous one goes back.
 * **Every image carries the exact commit it came from.** "Which version is live?" has an answer, and so does "which one was live yesterday?"
+
+### GitHub Had My Keys
+
+For months, the last step was about forty lines of shell script. GitHub logged in to my server over SSH and ran them. I could read all forty, and they worked.
+
+But an SSH key doesn't know what it's for. Mine was there to swap one container. It could also have read every setting, deleted every container, or made itself at home. I had put a read-only disk and no privileges around each service, and then given the front door key to a robot.
+
+The check at the end wasn't much better. It waited ten seconds and asked whether the container was running. A program that starts, does nothing and stares at the wall is running. One that crashes and restarts all day is running too, if you look at the right moment.
+
+I looked at the tools that solve this properly. Argo CD wants Kubernetes, and we've been through that. So I did the reasonable thing for a person with five containers and wrote my own.
+
+It's called [SIDS](https://github.com/Aditya-0011/SIDS), the Sudden Image Deployment System. Yes, like the other one. A perfectly healthy infant is put to bed, stops breathing, and even the autopsy can't say why. Mine gets checked on a few times, and if it's gone, its older sibling is woken up, put back in the crib and given the same name. Nobody has to ask for it, and there's no autopsy, because this one kept logs.
+
+It's a small program that lives on the server and understands one request: "run this version of this service." There's no key to steal. GitHub signs a note that says which repository is asking, the note expires within minutes, and SIDS checks it against a list that only exists on my server. Wallet can ask for a new Wallet. It can't ask for anything else.
+
+It also doesn't ask whether the container is running. It asks the service which version it is, several times in a row, and only the right answer counts.
+
+### One in Four Hundred
+
+SIDS took over on January 2, 2027. Four of the five services moved without a complaint. Wallet didn't even get that far, because one of its tests failed.
+
+The obvious suspect was the brand new deployment tool, and for once the obvious suspect was innocent. The test starts four hundred [exports](https://adityapunmiya.com/blogs/wallet) and interrupts every one of them, and one of the four hundred had called it a server error instead of a timeout. When somebody hangs up in the middle of an export, the line goes dead a moment before Wallet hears about it. If Wallet says something in exactly that moment, it blames itself.
+
+The test had passed every time until then, which is how you know a bug has been patient. Now Wallet waits a second before it confesses to anything.
 
 ### Invisible Spaces
 
@@ -118,6 +142,8 @@ I haven't rebuilt everything from it yet. By my own rules, that makes it a hopef
 * **Looking after my own servers:** yes, to learn. Everything in this article is something a hosting company would have quietly handled, and I'd have known nothing about it.
 * **Podman instead of Kubernetes:** yes. My problems were one word, a few spaces and a paused switch. Kubernetes would have given me those, and more.
 * **Deploying by button:** yes. I like to be awake when things change.
+* **Giving GitHub an SSH key:** no. It was the quickest way to start, and then it stayed for months because it worked.
+* **Writing my own deployment tool:** ask me later. It's new, and it looks fine. You know by now what I think of that sentence.
 * **Trusting that it survives a restart:** no. Restart it on day one, on purpose, while you're watching.
 * **Paying attention to noisy alerts:** no. I'd fix or delete the first useless one the same day, before it teaches me to ignore the rest.
 * **Renewing certificates by hand:** never. Not even the first time.

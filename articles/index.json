@@ -6,13 +6,14 @@
       "pageTitle": "Architecture",
       "summary": "The whole story in one place: a gateway, four services, one slightly paranoid database, and an honest answer to whether you should do any of this. Start here, and go deeper wherever you like.",
       "published": "2026-06-27",
-      "updated": "2026-12-30"
+      "updated": "2027-01-02"
     },
     {
       "slug": "manager",
       "title": "The Backend I Wrote Three Times",
       "summary": "A surprise bill, a language I met on Twitter, and a platform that exists because I was too lazy to log in twice. How one small backend got rewritten into all of this, and what I'd do again.",
-      "published": "2026-12-29"
+      "published": "2026-12-29",
+      "updated": "2027-01-02"
     },
     {
       "slug": "login",
@@ -32,7 +33,8 @@
       "slug": "wallet",
       "title": "The Wallet That Couldn't Hold Ten Rupees",
       "summary": "An expense tracker I wrote to learn .NET. Why money needs its own kind of number, how an amount survives the trip to the database, what I got wrong, and what I'd do again.",
-      "published": "2026-12-29"
+      "published": "2026-12-29",
+      "updated": "2027-01-02"
     },
     {
       "slug": "notes",
@@ -61,7 +63,8 @@
       "title": "It Worked Until I Restarted It",
       "summary": "Deploying, monitoring, certificates and backups on servers I look after myself, and the things that were quietly broken the whole time. What happened, and what I'd do again.",
       "section": "Bare-Metal Deployment",
-      "published": "2026-12-29"
+      "published": "2026-12-29",
+      "updated": "2027-01-02"
     }
   ]
 }

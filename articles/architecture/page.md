@@ -28,7 +28,7 @@ The architecture relies on strict isolation. The frontends talk exclusively to a
 
 All external ingress traffic first passes through **HAProxy**, which sits at the absolute edge of the production infrastructure. It acts as the primary reverse proxy and entry point, handling:
 * **TLS Termination & HTTPS Enforcement:** Automatically redirects HTTP to HTTPS (`*:443 ssl crt`) and manages SSL certificates.
-* **Domain ACL Routing:** Routes traffic based on subdomains (`auth.api.adityapunmiya.com`, `manager.api.adityapunmiya.com`, `wallet.api.adityapunmiya.com`, `tools.api.adityapunmiya.com`) directly to the backend gateway cluster. Any hostname it doesn't recognize gets a flat `404`.
+* **Domain ACL Routing:** Routes traffic based on subdomains (`auth.api.adityapunmiya.com`, `manager.api.adityapunmiya.com`, `wallet.api.adityapunmiya.com`, `tools.api.adityapunmiya.com`) directly to the backend gateway cluster. One more address skips the gateway and goes to the [deployment tool](#bare-metal-deployment), because something has to answer the door while the gateway itself is being replaced. Any hostname it doesn't recognize gets a flat `404`.
 * **Edge Compression & Headers:** Applies dynamic `gzip` compression for JSON/text responses, strips client-supplied forwarding headers and caps each source IP at 200 requests per 10 seconds.
 * **Health Checks & Telemetry:** Monitors backend availability with an HTTP health check that also confirms the gateway can reach Redis. The stats page is welded to localhost and only reachable through an SSH tunnel, because a dashboard facing the open internet is an invitation.
 
@@ -101,7 +101,7 @@ Merging the servers did not mean merging the trust. Every service still gets its
 
 The application services connect to PostgreSQL using heavily restricted database roles (`auth_service`, `manager_service`, `wallet_service`, `tools_service`). I explicitly **revoked `INSERT`, `UPDATE`, and `DELETE` permissions** from the tables. 
 
-> **The Security Philosophy:** If the Go service is compromised, a malicious actor still cannot run arbitrary write queries or drop tables. 
+> **The Security Philosophy:** If a service is compromised, a malicious actor still cannot run arbitrary write queries or drop tables. 
 
 Instead, all mutations are forced to route through tightly controlled, pre-compiled **PL/pgSQL stored procedures**. The application can only call specific execution paths. If it tries to write outside the lines, the database itself violently rejects it. The tables are created by a separate root role too, so the services don't even own the furniture.
 
@@ -203,13 +203,15 @@ Abuse runs into the same Redis limiter as everything else: 30 questions an hour 
 
 ## Bare-Metal Deployment
 
-Kubernetes is the industry standard, and its control plane would be the busiest thing on my servers. I wanted something I can fully understand at 3 AM, so deployments are just GitHub Actions and Podman.
+Kubernetes is the industry standard, and its control plane would be the busiest thing on my servers. I wanted something I can fully understand at 3 AM, so deployments are GitHub Actions, Podman and one small program of my own.
 
-Currently, every service follows a standardized CI/CD workflow. When a deployment is triggered, the gateway and the four backend services have to pass their tests first, against a real Redis or PostgreSQL. Then GitHub Actions builds the image, pushes it to the GitHub Container Registry (GHCR), and SSHs directly into the target virtual machine to orchestrate the rollout. The runner refuses to connect unless the server's host key matches a pinned fingerprint, so it can't be tricked into handing deploy credentials to an impostor. Exposing an SSH port for an external CI runner is a temporary, pragmatic trade-off, but the container execution itself remains heavily locked down.
+Currently, every service follows a standardized CI/CD workflow. When a deployment is triggered, the gateway and the four backend services have to pass their tests first, against a real Redis or PostgreSQL. Then GitHub Actions builds the image, pushes it to the GitHub Container Registry (GHCR), and asks the server to run it.
+
+It can only ask. GitHub used to log in to my servers over SSH, which is a lot of power for something that swaps one container. Now a small program called [**SIDS**](https://github.com/Aditya-0011/SIDS) (the Sudden Image Deployment System) waits on each server that runs containers. Every request carries a short-lived token signed by GitHub, which says exactly which repository and workflow sent it. SIDS checks that against its own list, so the wallet repository can deploy the wallet and nothing else. GitHub holds no key to my servers.
 
 You may notice there's no Docker on my servers. I use **Podman**.
 
-Podman has no daemon idling in the background, and `systemd` looks after the containers like any other service. It also lets me be properly strict: containers get a read-only filesystem, every Linux capability dropped, and a hard memory ceiling. Images are tagged with the exact commit they came from, and if a new container dies on startup, the pipeline rolls back to the previous one on its own. If a machine reboots, systemd brings every container back without me logging in.
+Podman has no daemon idling in the background, and `systemd` looks after the containers like any other service. It also lets me be properly strict: containers get a read-only filesystem, every Linux capability dropped, and a hard memory ceiling. Images are tagged with the exact commit they came from, and a new container has to report that commit itself before it may stay. If it doesn't, SIDS puts the previous one back. If a machine reboots, systemd brings every container back without me logging in.
 
 > **Why not Kubernetes, or Docker?** Kubernetes for a handful of containers is hiring a 400-person orchestra to play happy birthday. And Docker's daemon runs as root by default, while Podman has no daemon at all and runs every container as an ordinary user. If something ever breaks out of a container, it lands as a nobody, not as root.
 
@@ -239,7 +241,7 @@ Now a small **Grafana Alloy** agent runs next to every service and ships everyth
 * **Database:** PostgreSQL reports per-query timings via `pg_stat_statements`, with every value replaced by a placeholder. The collector that would ship real query samples stays off, because "send my users' emails to a third party" is not an observability strategy.
 * **From the outside:** Synthetic checks hit the public sites and APIs from Grafana's own probes every few minutes. They catch what internal metrics can't, like DNS breaking or a TLS certificate quietly expiring.
 
-Alerts go to my inbox for the things that actually matter: a service down, errors spiking, a disk filling up, a certificate running out, a backup that never happened.
+Alerts go to my inbox for the things that actually matter: a service down, errors spiking, a disk filling up, a certificate running out, a backup that never happened. For the first month they didn't go anywhere at all, because [I had left them switched off](https://adityapunmiya.com/blogs/servers#the-alarm-that-was-asleep). It was a very peaceful month.
 
 ---
 
@@ -247,7 +249,7 @@ Alerts go to my inbox for the things that actually matter: a service down, error
 
 The platform works, which is exactly when I should stop touching it. I won't. Next up is making it harder to break:
 
-* **Bastion Host Deployment:** Right now GitHub Actions SSHs straight into production. One locked-down bastion host will become the only way in, and that temporary trade-off can finally retire.
+* **Deployments Without Downtime:** Right now SIDS stops the old container before it starts the new one, so every deployment comes with a few seconds of silence. Next, the new version will have to prove itself while the old one is still working, like a very short and very awkward handover.
 * **Distributed Resilience Patterns:** Timeouts based on real P95 latency instead of my gut feeling, circuit breakers, and retry budgets, so one struggling service doesn't get retried to death by its friends.
 
 ---
@@ -265,8 +267,9 @@ If I outgrew that, I would grow in steps: first a few services talking REST, wit
 The architecture is entirely open-source. You can explore the exact implementations, gRPC contracts, and deployment setups across the cluster repositories:
 
 **Infrastructure & Contracts**
-* [`common`](https://github.com/Aditya-0011/common) - The centralized Protocol Buffer contracts, generated Go/C# structs, and shared middleware.
+* [`infra-common`](https://github.com/Aditya-0011/infra-common) - The centralized Protocol Buffer contracts, generated Go/C# structs, and shared middleware.
 * [`gateway`](https://github.com/Aditya-0011/gateway) - The Fiber-based API perimeter, rate limiter, gRPC translator, and MCP server.
+* [`SIDS`](https://github.com/Aditya-0011/SIDS) - The deployment tool that swaps containers on request and puts the old one back when the new one misbehaves (C# / .NET).
 
 **Backend Microservices**
 * [`auth-service`](https://github.com/Aditya-0011/auth-service) - The identity provider, SSO hub, and manager of API keys and access tokens (Go).

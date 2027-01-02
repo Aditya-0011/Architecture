@@ -122,6 +122,12 @@ It's also why there's now a function that recalculates my totals from the transa
 
 You can ask .NET to do most of that work during the build instead. It's one line, and the first request dropped to about 250 milliseconds. The app got bigger in return. For something that restarts only when [I deploy](https://adityapunmiya.com/blogs/servers#deploying-is-one-button), nobody but me would ever have noticed. I noticed.
 
+### It Wasn't Me, It Was You
+
+If you cancel an export halfway, Wallet is supposed to note that you left. Once in four hundred times, it noted that it had crashed instead. Most software blames the user for everything. Mine was taking the blame for people who had simply walked out.
+
+It has since learned to wait a second and check who left whom. ([How I caught it](https://adityapunmiya.com/blogs/servers#one-in-four-hundred) is in the servers article.)
+
 ---
 
 ## Would I Do It Again?

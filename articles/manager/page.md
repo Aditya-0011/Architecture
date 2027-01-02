@@ -37,6 +37,8 @@ It saved me from writing a setup page. It also meant that the only thing between
 
 In August 2025 came [Wallet](https://adityapunmiya.com/blogs/wallet), my expense tracker: a separate app, in C#, with a login of its own. Remember that login. It comes back.
 
+It never needed a container. .NET can pack an app and everything it needs to run into a single file, so GitHub built that file and copied it over. The server didn't even need .NET installed. Compared to what Manager was going through, it was a spa day.
+
 Around the same time, either Go became very popular or my Twitter feed decided that I should think so. I still don't know which. Either way it worked, and I learned Go.
 
 Python had been getting on my nerves anyway. It was heavy for what it did, and I didn't want to look after it. I had learned Podman by then and was using it at work, so I could have put Manager in a container and fixed half of that in an evening. But I had just learned Go, and a person who has just learned Go doesn't want to hear about containers.
@@ -45,7 +47,7 @@ So in January 2026 I rewrote it with Fiber, one to one, the way Bun later went f
 
 It was almost one to one. Login tokens became sessions in Redis, and requests got a rate limit. Finders keepers was gone too, for a while: only one email address was allowed in, and it was mine, typed straight into the code. And every wrong address started getting an insult instead of an error, which is the one feature that has survived everything since.
 
-Deploying got easier without any container at all. Go gives you one file. You copy it over and restart, and there's no virtual environment to feed.
+Deploying got easier without any container at all. Like Wallet, Manager was now one file, and in Go you don't even have to ask for it. You copy it over and restart, and there's no virtual environment to feed.
 
 ---
 
@@ -60,6 +62,20 @@ The data was easy. Relatively. The apps were the hard part. Logging in had to co
 Then the pieces needed a way to talk to each other. I looked at plain REST with JSON, Thrift, Cap'n Proto and gRPC, and argued about it with an AI for hours. After all that careful research I chose gRPC, because it was the one I had never used.
 
 Building the gateway, the login service and everything between them was painful, in the fun way. Most of what I know about it, I learned by breaking something at random and then finding out what it was for.
+
+### Why I Use Containers Anyway
+
+A few paragraphs ago I said Manager didn't need a container. It was one file, and it ran on its own. Today it runs in a container, and so does everything else. So what changed?
+
+Nothing, really. One night in June 2026 I put Manager and the login service in containers because I wanted to see what would happen. There was no problem I was trying to solve. I had a solution, and it was getting lonely.
+
+It turned out to be useful, though:
+
+* **Everything is deployed the same way.** Manager is written in Go and Wallet in C#, but the server doesn't care. It starts, stops and updates them with the same commands.
+* **Each app is locked in.** It gets [a read-only disk, no special privileges and a memory limit](https://adityapunmiya.com/blogs/servers#deploying-is-one-button). It's basically prison, but the uptime is excellent.
+* **Going back is easy.** Every version I build is kept, so if the new one is broken, I run the previous one and we never speak of it.
+
+I could have set all of that up for a plain file too. But it would have been more work, and I know me.
 
 ### Back to PostgreSQL
 
@@ -106,6 +122,7 @@ I got there in the end, and then for months it told people about jobs that laste
 * **Starting on a platform that deploys for me:** yes. It's the right place for a first version. Put the end of the free year in your calendar.
 * **Deploying by hand over SSH:** once. Everybody should do it once, so they know what the pipeline is doing for them.
 * **Rewriting it in Go:** yes. A container would have been the sensible answer. I'd have learned a lot less.
+* **Using containers when one file was enough:** yes. I started without a reason, but I have three now.
 * **Changing the language first and the database later:** yes. When something broke, I knew which one to blame.
 * **Letting the first visitor become the administrator:** no. I then accidentally [did it again](https://adityapunmiya.com/blogs/login#the-one-person-fortress) in the login service, and have since fixed it.
 * **Splitting it into services:** to learn, yes. To stop logging in twice, there are shorter ways.
